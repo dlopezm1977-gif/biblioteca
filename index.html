@@ -496,8 +496,12 @@
       </div>
       <div id="leidoFields">
         <div class="form-group">
-          <label>Fecha de lectura</label>
-          <input type="date" id="fFecha" class="form-input">
+          <label>Fecha de inicio de lectura</label>
+          <input type="date" id="fFechaInicio" class="form-input">
+        </div>
+        <div class="form-group">
+          <label>Fecha de fin de lectura</label>
+          <input type="date" id="fFechaFin" class="form-input">
         </div>
         <div class="form-group">
           <label>Valoración</label>
@@ -764,6 +768,9 @@ let anualChart = null;
 // ══════════════════════════════════════════════════════
 function normalizeLibros(data) {
   Object.values(data).forEach(l => {
+    if (!Object.prototype.hasOwnProperty.call(l, 'fechaInicioLectura')) {
+      l.fechaInicioLectura = l.fechaLectura || '';
+    }
     if (!l.palabrasClave) { l.palabrasClave = []; }
     else if (!Array.isArray(l.palabrasClave)) { l.palabrasClave = Object.values(l.palabrasClave); }
 
@@ -941,7 +948,8 @@ function renderCard(id, l) {
     <div class="libro-card" data-val="${l.valoracion||''}" onclick="openDetail('${id}')">
       <div class="libro-titulo">${l.titulo||'Sin título'}</div>
       <div class="libro-meta">
-        ${l.fechaLectura ? `<span class="libro-fecha">${fmtDate(l.fechaLectura)}</span>` : ''}
+        ${l.fechaInicioLectura ? `<span class="libro-fecha">Inicio: ${fmtDate(l.fechaInicioLectura)}</span>` : ''}
+        ${l.fechaLectura ? `<span class="libro-fecha">Fin: ${fmtDate(l.fechaLectura)}</span>` : ''}
       </div>
       ${tags ? `<div class="libro-tags">${tags}</div>` : ''}
     </div>`;
@@ -1269,7 +1277,9 @@ function openAddModal() {
   document.getElementById('modalTitle').textContent = 'Añadir libro';
   document.getElementById('fTitulo').value   = '';
   document.getElementById('fAutor').value    = '';
-  document.getElementById('fFecha').value    = new Date().toISOString().slice(0,10);
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('fFechaInicio').value = today;
+  document.getElementById('fFechaFin').value    = today;
   document.getElementById('fTrama').value              = '';
   document.getElementById('fValoracionTexto').value   = '';
   document.getElementById('fTagInput').value          = '';
@@ -1295,7 +1305,8 @@ function openEditModal(id) {
   document.getElementById('modalTitle').textContent = 'Editar libro';
   document.getElementById('fTitulo').value            = l.titulo           || '';
   document.getElementById('fAutor').value             = l.autor            || '';
-  document.getElementById('fFecha').value             = l.fechaLectura     || '';
+  document.getElementById('fFechaInicio').value       = l.fechaInicioLectura ?? l.fechaLectura ?? '';
+  document.getElementById('fFechaFin').value          = l.fechaLectura     || '';
   document.getElementById('fTrama').value             = l.trama            || '';
   document.getElementById('fValoracionTexto').value   = l.valoracionTexto  || '';
   document.getElementById('fTagInput').value        = '';
@@ -1413,7 +1424,8 @@ async function saveBook() {
     valoracion:         formEstado === 'leido' ? (document.querySelector('input[name="fVal"]:checked')?.value || '') : '',
     valoracionTexto:    formEstado === 'leido' ? document.getElementById('fValoracionTexto').value.trim() : '',
     palabrasClave:      [...formTags],
-    fechaLectura:       formEstado === 'leido' ? document.getElementById('fFecha').value : '',
+    fechaInicioLectura: formEstado === 'leido' ? document.getElementById('fFechaInicio').value : '',
+    fechaLectura:       formEstado === 'leido' ? document.getElementById('fFechaFin').value : '',
     estado:             formEstado,
     fechaCreacion:      editingId ? (librosData[editingId]?.fechaCreacion || Date.now()) : Date.now(),
     updatedAt:          Date.now(),
@@ -1458,7 +1470,8 @@ function openDetail(id) {
     ${val ? `<div class="detail-strip" style="background:${val.color}"></div>` : ''}
     <div class="detail-titulo">${l.titulo||'Sin título'}</div>
     ${l.autor ? `<div class="detail-autor">${l.autor}</div>` : ''}
-    ${l.fechaLectura ? `<div class="detail-section"><div class="d-lbl">Fecha de lectura</div><div class="d-val">${fmtDate(l.fechaLectura)}</div></div>` : ''}
+    ${l.fechaInicioLectura ? `<div class="detail-section"><div class="d-lbl">Fecha de inicio de lectura</div><div class="d-val">${fmtDate(l.fechaInicioLectura)}</div></div>` : ''}
+    ${l.fechaLectura ? `<div class="detail-section"><div class="d-lbl">Fecha de fin de lectura</div><div class="d-val">${fmtDate(l.fechaLectura)}</div></div>` : ''}
     ${protagonistas.length ? `<div class="detail-section"><div class="d-lbl">Protagonistas</div><div class="pj-list" style="margin-top:.35rem">${protagonistas.map(p=>`<div class="pj-item protagonista"><div class="pj-item-body"><div class="pj-item-nombre">${p.nombre}</div>${p.descripcion?`<div class="pj-item-desc">${p.descripcion}</div>`:''}</div></div>`).join('')}</div></div>` : ''}
     ${otros.length ? `<div class="detail-section"><div class="d-lbl">Otros personajes</div><div class="pj-list" style="margin-top:.35rem">${otros.map(p=>`<div class="pj-item otro"><div class="pj-item-body"><div class="pj-item-nombre">${p.nombre}</div>${p.descripcion?`<div class="pj-item-desc">${p.descripcion}</div>`:''}</div></div>`).join('')}</div></div>` : ''}
     ${l.valoracionTexto ? `<div class="detail-section"><div class="d-lbl">Valoración</div><div class="d-val">${l.valoracionTexto}</div></div>` : ''}
@@ -1609,6 +1622,7 @@ function handleTrelloFile(evt) {
           estado: 'leido',
           valoracion: mapTrelloLabel(r[iLabel] || ''),
           fechaLectura: (r[iDate] || '').slice(0, 10),
+          fechaInicioLectura: (r[iDate] || '').slice(0, 10),
           trama: parsed.trama,
           personajes: parsed.personajes,
           palabrasClave: parsed.palabrasClave,

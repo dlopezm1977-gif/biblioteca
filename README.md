@@ -64,7 +64,8 @@ Cada libro almacena los siguientes campos:
 | `titulo` | Título del libro (obligatorio) |
 | `autor` | Nombre del autor |
 | `estado` | `leido` o `pendiente` |
-| `fechaLectura` | Fecha en formato `YYYY-MM-DD` |
+| `fechaInicioLectura` | Fecha de inicio de lectura, en formato `YYYY-MM-DD` |
+| `fechaLectura` | Fecha de fin de lectura, en formato `YYYY-MM-DD` |
 | `valoracion` | `morado`, `rojo`, `naranja`, `amarillo` o `verde` |
 | `valoracionTexto` | Valoración libre en texto |
 | `personajes` | Array de objetos `{nombre, descripcion, tipo}` (`protagonista` u `otro`) |
@@ -119,6 +120,7 @@ Los libros se almacenan bajo el nodo `/libros` con la siguiente estructura:
     "titulo": "El nombre del viento",
     "autor": "Patrick Rothfuss",
     "estado": "leido",
+    "fechaInicioLectura": "2024-03-15",
     "fechaLectura": "2024-03-15",
     "valoracion": "morado",
     "valoracionTexto": "Una obra maestra de la fantasía épica.",
@@ -132,6 +134,8 @@ Los libros se almacenan bajo el nodo `/libros` con la siguiente estructura:
   }
 }
 ```
+
+En los libros antiguos que no tengan `fechaInicioLectura`, la aplicación usa su `fechaLectura` como fecha de inicio.
 
 ### Reglas de seguridad
 

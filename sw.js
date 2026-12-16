@@ -1,4 +1,4 @@
-const CACHE = 'bib-v26';
+const CACHE = 'bib-v27';
 const ASSETS = [
   './',
   './index.html',
