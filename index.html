@@ -262,6 +262,15 @@
     .autor-option:last-child{border-bottom:none;}
     .autor-option:hover,.autor-option.focused{background:rgba(192,57,43,.07);color:var(--accent);}
     .autor-option strong{color:var(--accent);font-weight:600;}
+    .libro-card.has-poster{display:flex;gap:.8rem;align-items:flex-start;}
+    .card-body{min-width:0;flex:1;}
+    .card-poster{width:46px;aspect-ratio:2/3;object-fit:cover;border-radius:4px;flex-shrink:0;background:var(--surface2);}
+    .detail-head{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between;}
+    .detail-poster{width:110px;aspect-ratio:2/3;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--surface2);box-shadow:0 2px 10px rgba(0,0,0,.15);}
+    .form-poster{width:60px;aspect-ratio:2/3;object-fit:cover;border-radius:4px;background:var(--surface2);}
+    .tmdb-results{border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden;}
+    .tmdb-note{padding:.5rem .75rem;font-size:.68rem;color:var(--muted);line-height:1.4;background:var(--surface2);}
+    .tmdb-msg{padding:.75rem;font-size:.85rem;color:var(--muted);}
     .tag-chip-rm{
       display:inline-flex;align-items:center;gap:.3rem;
       font-size:.67rem;font-family:'DM Mono',monospace;
@@ -364,6 +373,11 @@
       .btn-accent{padding:.45rem .7rem;}
       .tabs-nav{top:48px;padding:0 .5rem;}
       .tab-btn{padding:.7rem .5rem;font-size:.62rem;}
+      /* Selector Libros/Videos en su propia fila, con botones anchos */
+      .tabs-nav{flex-wrap:wrap;}
+      .mode-switch{order:-1;flex:0 0 100%;margin:0;padding:.45rem 0 .35rem;}
+      .mode-btn{flex:1;padding:.4rem .5rem;font-size:.7rem;}
+      .mode-btn .btn-label{display:inline;}
     }
     /* formulario de personaje en pantallas muy pequeñas */
     @media(max-width:420px){
@@ -494,7 +508,11 @@
     <div class="modal-body">
       <div class="form-group">
         <label>Título *</label>
-        <input type="text" id="fTitulo" class="form-input" data-p="tituloPh" placeholder="Título del libro">
+        <input type="text" id="fTitulo" class="form-input" data-p="tituloPh" placeholder="Título del libro"
+          onkeydown="if(event.key==='Enter'&&COL==='videos'){event.preventDefault();searchTmdb()}">
+        <button type="button" id="tmdbBtn" class="btn btn-sm" style="display:none;align-self:flex-start" onclick="searchTmdb()">🔍 Buscar en TMDB</button>
+        <img id="fPoster" class="form-poster" alt="Póster" style="display:none">
+        <div id="tmdbResults" class="tmdb-results" style="display:none"></div>
       </div>
       <div class="form-group">
         <label data-t="autorLbl">Autor</label>
@@ -821,12 +839,25 @@ function applyMode() {
   const esVideos = COL === 'videos';
   document.getElementById('tipoGroup').style.display   = esVideos ? '' : 'none';
   document.getElementById('tipoFilters').style.display = esVideos ? '' : 'none';
+  document.getElementById('tmdbBtn').style.display     = esVideos ? '' : 'none';
 }
 
 const TIPOS = { pelicula:'🎞 Película', serie:'📺 Serie' };
 // Etiqueta de tipo para tarjetas y detalle (solo en la videoteca)
 function tipoBadge(l) {
   return COL === 'videos' ? `<span class="tag">${TIPOS[l.tipo] || TIPOS.pelicula}</span>` : '';
+}
+
+// Póster de TMDB: en la ficha solo se guarda la ruta (poster); la imagen se sirve desde su CDN
+function posterUrl(path, size) { return `https://image.tmdb.org/t/p/${size}${path}`; }
+function posterImg(l, size, cls) {
+  return COL === 'videos' && l.poster
+    ? `<img class="${cls}" src="${escHtml(posterUrl(l.poster, size))}" alt="" loading="lazy">` : '';
+}
+function updateFormPoster() {
+  const img = document.getElementById('fPoster');
+  img.style.display = formPoster ? '' : 'none';
+  if (formPoster) img.src = posterUrl(formPoster, 'w154'); else img.removeAttribute('src');
 }
 
 // ══════════════════════════════════════════════════════
@@ -841,6 +872,8 @@ let expandedAuthors = new Set();
 let formTags          = [];
 let formEstado        = 'leido';
 let formTipo          = 'pelicula';
+let formTmdbId        = null;
+let formPoster        = null;
 let filtroTipo        = '';
 let formPersonajes    = [];
 let formTipoPersonaje = 'protagonista';
@@ -1064,14 +1097,17 @@ function getFilteredLeidos() {
 function renderCard(id, l) {
   const tags = (l.palabrasClave||[]).map(t => `<span class="tag">${t}</span>`).join('');
   return `
-    <div class="libro-card" data-val="${l.valoracion||''}" onclick="openDetail('${id}')">
-      <div class="libro-titulo">${l.titulo||'Sin título'}</div>
-      <div class="libro-meta">
-        ${tipoBadge(l)}
-        ${l.fechaInicioLectura ? `<span class="libro-fecha">Inicio: ${fmtDate(l.fechaInicioLectura)}</span>` : ''}
-        ${l.fechaLectura ? `<span class="libro-fecha">Fin: ${fmtDate(l.fechaLectura)}</span>` : ''}
+    <div class="libro-card${COL === 'videos' && l.poster ? ' has-poster' : ''}" data-val="${l.valoracion||''}" onclick="openDetail('${id}')">
+      ${posterImg(l, 'w92', 'card-poster')}
+      <div class="card-body">
+        <div class="libro-titulo">${l.titulo||'Sin título'}</div>
+        <div class="libro-meta">
+          ${tipoBadge(l)}
+          ${l.fechaInicioLectura ? `<span class="libro-fecha">Inicio: ${fmtDate(l.fechaInicioLectura)}</span>` : ''}
+          ${l.fechaLectura ? `<span class="libro-fecha">Fin: ${fmtDate(l.fechaLectura)}</span>` : ''}
+        </div>
+        ${tags ? `<div class="libro-tags">${tags}</div>` : ''}
       </div>
-      ${tags ? `<div class="libro-tags">${tags}</div>` : ''}
     </div>`;
 }
 
@@ -1137,11 +1173,14 @@ function renderPendientes() {
   list.innerHTML = items.map(([id, l]) => {
     const tags = (l.palabrasClave||[]).map(t => `<span class="tag">${t}</span>`).join('');
     return `
-      <div class="libro-card" data-val="" onclick="openDetail('${id}')">
-        <div class="libro-titulo">${l.titulo||'Sin título'}</div>
-        ${l.autor ? `<div class="libro-autor">${l.autor}</div>` : ''}
-        ${COL === 'videos' ? `<div class="libro-meta">${tipoBadge(l)}</div>` : ''}
-        ${tags ? `<div class="libro-tags" style="margin-top:.5rem">${tags}</div>` : ''}
+      <div class="libro-card${COL === 'videos' && l.poster ? ' has-poster' : ''}" data-val="" onclick="openDetail('${id}')">
+        ${posterImg(l, 'w92', 'card-poster')}
+        <div class="card-body">
+          <div class="libro-titulo">${l.titulo||'Sin título'}</div>
+          ${l.autor ? `<div class="libro-autor">${l.autor}</div>` : ''}
+          ${COL === 'videos' ? `<div class="libro-meta">${tipoBadge(l)}</div>` : ''}
+          ${tags ? `<div class="libro-tags" style="margin-top:.5rem">${tags}</div>` : ''}
+        </div>
       </div>`;
   }).join('');
 }
@@ -1408,6 +1447,10 @@ function openAddModal() {
   document.getElementById('fPersonajeDesc').value     = '';
   document.querySelectorAll('input[name="fVal"]').forEach(r => r.checked = false);
   document.getElementById('deleteBtn').style.display = 'none';
+  formTmdbId = null;
+  formPoster = null;
+  clearTmdb();
+  updateFormPoster();
   setTipo('pelicula');
   setEstado('leido');
   renderFormTags();
@@ -1436,6 +1479,10 @@ function openEditModal(id) {
   document.getElementById('fPersonajeDesc').value   = '';
   document.querySelectorAll('input[name="fVal"]').forEach(r => { r.checked = r.value === l.valoracion; });
   document.getElementById('deleteBtn').style.display = '';
+  formTmdbId = l.tmdbId || null;
+  formPoster = l.poster || null;
+  clearTmdb();
+  updateFormPoster();
   setTipo(l.tipo || 'pelicula');
   setEstado(formEstado);
   renderFormTags();
@@ -1557,6 +1604,8 @@ async function saveBook() {
     fechaLectura:       formEstado === 'leido' ? document.getElementById('fFechaFin').value : '',
     estado:             formEstado,
     ...(COL === 'videos' ? { tipo: formTipo } : {}),
+    ...(COL === 'videos' && formTmdbId ? { tmdbId: formTmdbId } : {}),
+    ...(COL === 'videos' && formPoster ? { poster: formPoster } : {}),
     fechaCreacion:      editingId ? (librosData[editingId]?.fechaCreacion || Date.now()) : Date.now(),
     updatedAt:          Date.now(),
   };
@@ -1585,6 +1634,104 @@ async function deleteCurrentBook() {
 }
 
 // ══════════════════════════════════════════════════════
+// TMDB (solo videoteca)
+// ══════════════════════════════════════════════════════
+// El token vive en Firebase (/config/tmdbToken), legible solo por usuarios autenticados.
+let _tmdbToken = null;
+let _tmdbResults = [];
+const escHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+async function getTmdbToken() {
+  if (_tmdbToken) return _tmdbToken;
+  const res = await fetch(`${DB_URL}/config/tmdbToken.json?auth=${await getAuthToken()}`);
+  const val = res.ok ? await res.json() : null;
+  if (!val) throw new Error('config');
+  return (_tmdbToken = val);
+}
+
+async function tmdb(path, params = {}) {
+  const token = await getTmdbToken();
+  const qs = new URLSearchParams({ language: 'es-ES', ...params });
+  const res = await fetch(`https://api.themoviedb.org/3${path}?${qs}`, {
+    headers: { Authorization: 'Bearer ' + token, accept: 'application/json' }
+  });
+  if (!res.ok) throw new Error('tmdb ' + res.status);
+  return res.json();
+}
+
+function tmdbBox(html) {
+  const box = document.getElementById('tmdbResults');
+  box.innerHTML = html;
+  box.style.display = html ? '' : 'none';
+}
+function clearTmdb() { _tmdbResults = []; tmdbBox(''); }
+
+function tmdbError(e) {
+  tmdbBox(`<div class="tmdb-msg">${e.message === 'config'
+    ? 'No se encontró el token de TMDB en Firebase (/config/tmdbToken).'
+    : 'No se pudo consultar TMDB. Comprueba la conexión.'}</div>`);
+}
+
+const TMDB_NOTE = '<div class="tmdb-note">Datos de TMDB. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</div>';
+
+async function searchTmdb() {
+  const q = document.getElementById('fTitulo').value.trim();
+  if (!q) { document.getElementById('fTitulo').focus(); return; }
+  tmdbBox('<div class="tmdb-msg">Buscando…</div>');
+  try {
+    const data = await tmdb('/search/multi', { query: q });
+    _tmdbResults = (data.results || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv').slice(0, 8);
+    if (!_tmdbResults.length) { tmdbBox(`<div class="tmdb-msg">Sin resultados para «${escHtml(q)}».</div>${TMDB_NOTE}`); return; }
+    tmdbBox(_tmdbResults.map((r, i) => {
+      const year = (r.release_date || r.first_air_date || '').slice(0, 4);
+      return `<div class="autor-option" onclick="pickTmdb(${i})">
+        ${r.media_type === 'tv' ? '📺' : '🎞'} <strong>${escHtml(r.title || r.name)}</strong>${year ? ` (${year})` : ''}
+      </div>`;
+    }).join('') + TMDB_NOTE);
+  } catch (e) { tmdbError(e); }
+}
+
+async function pickTmdb(i) {
+  const r = _tmdbResults[i];
+  if (!r) return;
+  const isTv = r.media_type === 'tv';
+  const hasData = document.getElementById('fAutor').value.trim()
+    || document.getElementById('fTrama').value.trim() || formPersonajes.length;
+  if (hasData && !confirm('Se sustituirán el director, la sinopsis y los personajes actuales. ¿Continuar?')) return;
+  tmdbBox('<div class="tmdb-msg">Cargando datos…</div>');
+  try {
+    const path = `/${isTv ? 'tv' : 'movie'}/${r.id}`;
+    const d = await tmdb(path, { append_to_response: 'credits' });
+    if (!d.overview) d.overview = (await tmdb(path, { language: 'en-US' })).overview || '';
+
+    const directores = isTv
+      ? (d.created_by || []).map(c => c.name)
+      : ((d.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name));
+
+    const year  = (d.release_date || d.first_air_date || '').slice(0, 4);
+    const nombre = d.title || d.name || '';
+    document.getElementById('fTitulo').value = year ? `${nombre} (${year})` : nombre;
+    document.getElementById('fAutor').value  = [...new Set(directores)].join(', ');
+    document.getElementById('fTrama').value  = d.overview || '';
+    (d.genres || []).forEach(g => { if (!formTags.includes(g.name)) formTags.push(g.name); });
+    formPersonajes = (d.credits?.cast || []).slice(0, 8).map((c, n) => ({
+      nombre: c.character || c.name,
+      descripcion: c.character ? `Interpretado por ${c.name}` : '',
+      tipo: n < 3 ? 'protagonista' : 'otro',
+    }));
+    formTmdbId = d.id;
+    formPoster = d.poster_path || null;
+    updateFormPoster();
+    setTipo(isTv ? 'serie' : 'pelicula');
+    renderFormTags();
+    renderFormPersonajes();
+    setTimeout(() => document.querySelectorAll('#formPersonajesList .pj-edit-desc').forEach(autoGrow), 50);
+    closeAutorDropdown(0);
+    clearTmdb();
+  } catch (e) { tmdbError(e); }
+}
+
+// ══════════════════════════════════════════════════════
 // MODAL DETALLE
 // ══════════════════════════════════════════════════════
 function openDetail(id) {
@@ -1598,9 +1745,14 @@ function openDetail(id) {
 
   document.getElementById('detailBody').innerHTML = `
     ${val ? `<div class="detail-strip" style="background:${val.color}"></div>` : ''}
-    <div class="detail-titulo">${l.titulo||'Sin título'}</div>
-    ${l.autor ? `<div class="detail-autor">${l.autor}</div>` : ''}
-    ${COL === 'videos' ? `<div class="detail-section"><div class="d-lbl">Tipo</div><div class="d-val">${TIPOS[l.tipo] || TIPOS.pelicula}</div></div>` : ''}
+    <div class="detail-head">
+      <div>
+        <div class="detail-titulo">${l.titulo||'Sin título'}</div>
+        ${l.autor ? `<div class="detail-autor">${l.autor}</div>` : ''}
+        ${COL === 'videos' ? `<div class="detail-section"><div class="d-lbl">Tipo</div><div class="d-val">${TIPOS[l.tipo] || TIPOS.pelicula}</div></div>` : ''}
+      </div>
+      ${posterImg(l, 'w342', 'detail-poster')}
+    </div>
     ${l.fechaInicioLectura ? `<div class="detail-section"><div class="d-lbl">${T().fechaIni}</div><div class="d-val">${fmtDate(l.fechaInicioLectura)}</div></div>` : ''}
     ${l.fechaLectura ? `<div class="detail-section"><div class="d-lbl">${T().fechaFin}</div><div class="d-val">${fmtDate(l.fechaLectura)}</div></div>` : ''}
     ${protagonistas.length ? `<div class="detail-section"><div class="d-lbl">Protagonistas</div><div class="pj-list" style="margin-top:.35rem">${protagonistas.map(p=>`<div class="pj-item protagonista"><div class="pj-item-body"><div class="pj-item-nombre">${p.nombre}</div>${p.descripcion?`<div class="pj-item-desc">${p.descripcion}</div>`:''}</div></div>`).join('')}</div></div>` : ''}

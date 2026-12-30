@@ -39,6 +39,36 @@ La app gestiona dos colecciones independientes con el mismo código. Un selector
 - En videos, el formulario añade un selector **🎞 Película / 📺 Serie** y la pestaña Vistos un filtro por tipo. Los títulos sin `tipo` se consideran películas.
 - Todos los usuarios autenticados pueden usar ambas colecciones.
 
+### Búsqueda en TMDB (solo videoteca)
+
+En modo 🎬, el formulario tiene un botón **🔍 Buscar en TMDB** bajo el título (también con Enter en el campo título). Busca películas y series (`/search/multi`), y al elegir un resultado consulta el detalle con créditos y rellena:
+
+| Campo | Origen en TMDB |
+|---|---|
+| `titulo` | título y año de estreno entre paréntesis, p. ej. `Jack Reacher: Never Go Back (2016)` |
+| `autor` (Director) | director/es; en series, creadores (`created_by`) |
+| `trama` (Sinopsis) | `overview` (en español; si no existe, en inglés) |
+| `palabrasClave` | géneros (se añaden sin duplicar) |
+| `personajes` | 8 primeros del reparto: nombre = personaje, descripción = «Interpretado por …». Los 3 primeros son protagonistas |
+| `tipo` | `movie` → `pelicula`, `tv` → `serie` |
+| `tmdbId` | id de TMDB |
+| `poster` | ruta del póster (`poster_path`), p. ej. `/IfB9hy4….jpg` |
+
+Si ya había director, sinopsis o personajes, pide confirmación antes de sustituirlos. Todo es editable antes de guardar.
+
+**Token.** No está en el código. Se lee de Firebase en `/config/tmdbToken` (el *API Read Access Token* de TMDB, sin `Bearer`) tras el login, y solo se guarda en memoria. Las reglas deben permitir su lectura a usuarios autenticados:
+
+```json
+"config": {
+  ".read": "auth != null",
+  ".write": false
+}
+```
+
+**Pósters.** En la base de datos solo se guarda la ruta; la imagen se carga desde el CDN de TMDB (`image.tmdb.org`) en miniatura en las tarjetas (`w92`), en el detalle (`w342`) y en el formulario (`w154`). El Service Worker las guarda en una caché propia (`bib-img`, que no se borra al cambiar de versión) para verlas sin conexión.
+
+**Atribución.** Los resultados incluyen el aviso exigido por TMDB: «Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB».
+
 ## Autenticación
 
 La app requiere login con email y contraseña (Firebase Authentication). Al cerrar sesión, el formulario se limpia automáticamente.
@@ -200,7 +230,7 @@ Abrir en el navegador: `http://localhost:8080`
 Cada vez que se modifica `index.html` hay que incrementar la versión en `sw.js`:
 
 ```javascript
-const CACHE = 'bib-v28'; // incrementar este número
+const CACHE = 'bib-v30'; // incrementar este número
 ```
 
 Y recargar con **Ctrl+Shift+R** en el navegador.
