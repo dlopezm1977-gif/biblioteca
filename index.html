@@ -66,6 +66,14 @@
     }
     .tab-btn:hover{color:var(--text);}
     .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+    .mode-switch{margin-left:auto;display:flex;align-items:center;gap:.25rem;padding:.35rem 0;}
+    .mode-btn{
+      font-family:'DM Mono',monospace;font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;
+      padding:.3rem .7rem;border:1px solid var(--border);background:var(--surface);color:var(--muted);
+      border-radius:6px;cursor:pointer;transition:all .15s;white-space:nowrap;
+    }
+    .mode-btn:hover{color:var(--text);}
+    .mode-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
 
     /* ── MAIN ── */
     main{max-width:1100px;margin:0 auto;padding:1.25rem;}
@@ -416,7 +424,7 @@
 <body>
 
 <header>
-  <div class="logo"><img src="logo.png" alt="" style="height:2rem;width:2rem;object-fit:contain;vertical-align:middle;margin-right:.45rem;border-radius:8px;">Biblioteca de Maria</div>
+  <div class="logo"><img src="logo.png" alt="" style="height:2rem;width:2rem;object-fit:contain;vertical-align:middle;margin-right:.45rem;border-radius:8px;"><span data-t="appName">Biblioteca de Maria</span></div>
   <div class="header-right">
     <span id="syncStatus">🔄 Cargando…</span>
     <div class="recientes-wrapper" id="recientesWrapper">
@@ -424,16 +432,20 @@
       <div class="recientes-panel" id="recientesPanel"></div>
     </div>
     <button id="installBtn" class="btn btn-sm" onclick="openInstallModal()" title="Instalar app">⬇ <span class="btn-label">Instalar</span></button>
-    <button class="btn btn-sm" onclick="openImportModal()" title="Importar CSV de Trello">📥 <span class="btn-label">Importar</span></button>
+    <button id="importBtn" class="btn btn-sm" onclick="openImportModal()" title="Importar CSV de Trello">📥 <span class="btn-label">Importar</span></button>
     <button id="logoutBtn" class="btn btn-sm" onclick="doSignOut()" style="display:none" title="Cerrar sesión">🔒 <span class="btn-label">Salir</span></button>
     <button class="btn btn-accent" onclick="openAddModal()">＋ <span class="btn-label">Añadir</span></button>
   </div>
 </header>
 
 <nav class="tabs-nav">
-  <button class="tab-btn active" onclick="switchTab('biblioteca')">📖 Leídos</button>
-  <button class="tab-btn" onclick="switchTab('pendientes')">🔖 Pendientes</button>
+  <button class="tab-btn active" onclick="switchTab('biblioteca')" data-t="tabLeidos">📖 Leídos</button>
+  <button class="tab-btn" onclick="switchTab('pendientes')" data-t="tabPend">🔖 Pendientes</button>
   <button class="tab-btn" onclick="switchTab('estadisticas')">📊 Estadísticas</button>
+  <div class="mode-switch">
+    <button class="mode-btn active" id="modeBtn-libros" onclick="setMode('libros')" title="Biblioteca">📚 <span class="btn-label">Libros</span></button>
+    <button class="mode-btn" id="modeBtn-videos" onclick="setMode('videos')" title="Videoteca">🎬 <span class="btn-label">Videos</span></button>
+  </div>
 </nav>
 
 <main>
@@ -442,7 +454,12 @@
   <div id="tab-biblioteca" class="tab-content active">
     <div class="filters-bar">
       <input type="text" id="searchInput" class="search-input"
-        placeholder="🔍 Buscar por título o autor…" oninput="renderBiblioteca()">
+        data-p="searchPh" placeholder="🔍 Buscar por título o autor…" oninput="renderBiblioteca()">
+      <div class="val-filters" id="tipoFilters" style="display:none">
+        <button class="val-chip active" id="tfAll"      onclick="setTipoFilter('')">Todo</button>
+        <button class="val-chip" id="tfPelicula" onclick="setTipoFilter('pelicula')">🎞 Películas</button>
+        <button class="val-chip" id="tfSerie"    onclick="setTipoFilter('serie')">📺 Series</button>
+      </div>
       <div class="val-filters">
         <button class="val-chip active" id="vfAll"     onclick="setValFilter('')">Todos</button>
         <button class="val-chip" id="vfMorado"  onclick="setValFilter('morado')"  title="Me encanta">🟣</button>
@@ -477,30 +494,37 @@
     <div class="modal-body">
       <div class="form-group">
         <label>Título *</label>
-        <input type="text" id="fTitulo" class="form-input" placeholder="Título del libro">
+        <input type="text" id="fTitulo" class="form-input" data-p="tituloPh" placeholder="Título del libro">
       </div>
       <div class="form-group">
-        <label>Autor</label>
+        <label data-t="autorLbl">Autor</label>
         <div class="autor-autocomplete">
-          <input type="text" id="fAutor" class="form-input" placeholder="Nombre del autor" autocomplete="off"
+          <input type="text" id="fAutor" class="form-input" data-p="autorPh" placeholder="Nombre del autor" autocomplete="off"
             oninput="onAutorInput()" onkeydown="onAutorKeydown(event)" onblur="closeAutorDropdown(150)">
           <div id="autorDropdown" class="autor-dropdown" style="display:none"></div>
+        </div>
+      </div>
+      <div class="form-group" id="tipoGroup" style="display:none">
+        <label>Tipo</label>
+        <div class="estado-btns">
+          <button class="estado-btn active" id="tipoPeliculaBtn" onclick="setTipo('pelicula')">🎞 Película</button>
+          <button class="estado-btn"        id="tipoSerieBtn"    onclick="setTipo('serie')">📺 Serie</button>
         </div>
       </div>
       <div class="form-group">
         <label>Estado</label>
         <div class="estado-btns">
-          <button class="estado-btn active" id="estadoLeidoBtn"     onclick="setEstado('leido')">📖 Leído</button>
+          <button class="estado-btn active" id="estadoLeidoBtn"     onclick="setEstado('leido')" data-t="estLeido">📖 Leído</button>
           <button class="estado-btn"        id="estadoPendienteBtn" onclick="setEstado('pendiente')">🔖 Pendiente</button>
         </div>
       </div>
       <div id="leidoFields">
         <div class="form-group">
-          <label>Fecha de inicio de lectura</label>
+          <label data-t="fechaIni">Fecha de inicio de lectura</label>
           <input type="date" id="fFechaInicio" class="form-input">
         </div>
         <div class="form-group">
-          <label>Fecha de fin de lectura</label>
+          <label data-t="fechaFin">Fecha de fin de lectura</label>
           <input type="date" id="fFechaFin" class="form-input">
         </div>
         <div class="form-group">
@@ -534,8 +558,8 @@
         </div>
       </div>
       <div class="form-group">
-        <label>Trama / Reseña personal</label>
-        <textarea id="fTrama" class="form-input" rows="4" placeholder="Tu reseña personal del libro…"></textarea>
+        <label data-t="tramaLbl">Trama / Reseña personal</label>
+        <textarea id="fTrama" class="form-input" rows="4" data-p="tramaPh" placeholder="Tu reseña personal del libro…"></textarea>
       </div>
       <div class="form-group">
         <label>Valoración (texto)</label>
@@ -747,16 +771,77 @@ const VALORACIONES = {
 };
 const VAL_ORDER = ['morado','rojo','naranja','amarillo','verde'];
 
+// Textos que cambian según la colección activa (COL)
+const MODES = {
+  libros: {
+    appName:'Biblioteca de Maria',
+    tabLeidos:'📖 Leídos', tabPend:'🔖 Pendientes',
+    searchPh:'🔍 Buscar por título o autor…',
+    addTitle:'Añadir libro', editTitle:'Editar libro',
+    tituloPh:'Título del libro',
+    autorLbl:'Autor', autorPh:'Nombre del autor', autores:'Top autores', sinAutor:'(Sin autor)',
+    estLeido:'📖 Leído',
+    fechaIni:'Fecha de inicio de lectura', fechaFin:'Fecha de fin de lectura',
+    tramaLbl:'Trama / Reseña personal', tramaPh:'Tu reseña personal del libro…', tramaDet:'Trama / Reseña',
+    sing:'libro', plural:'libros',
+    emptyRecientes:'No hay libros aún',
+    emptyBib:'No se encontraron libros. ¡Añade tu primero!',
+    emptyPend:'No tienes libros pendientes. ¡Añade uno!',
+    statLeidos:'Total leídos', statTotal:'Total libros',
+    anual:'Libros por año', porVal:'Libros por valoración',
+    toastAdd:'✓ Libro añadido correctamente',
+  },
+  videos: {
+    appName:'Videoteca de David',
+    tabLeidos:'🎬 Vistos', tabPend:'🔖 Pendientes',
+    searchPh:'🔍 Buscar por título o director…',
+    addTitle:'Añadir película/serie', editTitle:'Editar película/serie',
+    tituloPh:'Título de la película o serie',
+    autorLbl:'Director', autorPh:'Nombre del director', autores:'Top directores', sinAutor:'(Sin director)',
+    estLeido:'🎬 Visto',
+    fechaIni:'Fecha de inicio de visionado', fechaFin:'Fecha de fin de visionado',
+    tramaLbl:'Sinopsis / Reseña personal', tramaPh:'Tu reseña personal de la película o serie…', tramaDet:'Sinopsis / Reseña',
+    sing:'título', plural:'títulos',
+    emptyRecientes:'No hay títulos aún',
+    emptyBib:'No se encontraron títulos. ¡Añade el primero!',
+    emptyPend:'No tienes títulos pendientes. ¡Añade uno!',
+    statLeidos:'Total vistos', statTotal:'Total títulos',
+    anual:'Títulos por año', porVal:'Títulos por valoración',
+    toastAdd:'✓ Título añadido correctamente',
+  },
+};
+const T = () => MODES[COL];
+
+// Aplica los textos del modo activo a los elementos estáticos del HTML
+function applyMode() {
+  const t = T();
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t[el.dataset.t]; });
+  document.querySelectorAll('[data-p]').forEach(el => { el.placeholder = t[el.dataset.p]; });
+  document.title = t.appName;
+  const esVideos = COL === 'videos';
+  document.getElementById('tipoGroup').style.display   = esVideos ? '' : 'none';
+  document.getElementById('tipoFilters').style.display = esVideos ? '' : 'none';
+}
+
+const TIPOS = { pelicula:'🎞 Película', serie:'📺 Serie' };
+// Etiqueta de tipo para tarjetas y detalle (solo en la videoteca)
+function tipoBadge(l) {
+  return COL === 'videos' ? `<span class="tag">${TIPOS[l.tipo] || TIPOS.pelicula}</span>` : '';
+}
+
 // ══════════════════════════════════════════════════════
 // STATE
 // ══════════════════════════════════════════════════════
 let librosData = {};
+let COL = 'libros';          // colección activa en Firebase: 'libros' | 'videos'
 let activeTab        = 'biblioteca';
 let filtroVal        = '';
 let editingId        = null;
 let expandedAuthors = new Set();
 let formTags          = [];
 let formEstado        = 'leido';
+let formTipo          = 'pelicula';
+let filtroTipo        = '';
 let formPersonajes    = [];
 let formTipoPersonaje = 'protagonista';
 let detailId   = null;
@@ -794,14 +879,14 @@ async function loadLibros() {
   setSyncStatus('🔄 Cargando…');
   try {
     const token = await getAuthToken();
-    const res = await fetch(`${DB_URL}/libros.json?auth=${token}`);
+    const res = await fetch(`${DB_URL}/${COL}.json?auth=${token}`);
     if (!res.ok) throw new Error(res.status);
     librosData = normalizeLibros((await res.json()) || {});
-    localStorage.setItem('bib_libros', JSON.stringify(librosData));
+    localStorage.setItem('bib_' + COL, JSON.stringify(librosData));
     setSyncStatus('✅ Sincronizado');
   } catch {
     setSyncStatus('⚠️ Sin conexión');
-    try { librosData = normalizeLibros(JSON.parse(localStorage.getItem('bib_libros') || '{}')); } catch {}
+    try { librosData = normalizeLibros(JSON.parse(localStorage.getItem('bib_' + COL) || '{}')); } catch {}
   }
 }
 
@@ -810,13 +895,13 @@ async function firebaseSave(id, libro) {
   const token = await getAuthToken();
   let finalId = id;
   if (id) {
-    await fetch(`${DB_URL}/libros/${id}.json?auth=${token}`, { method:'PUT', body:JSON.stringify(libro) });
+    await fetch(`${DB_URL}/${COL}/${id}.json?auth=${token}`, { method:'PUT', body:JSON.stringify(libro) });
   } else {
-    const res = await fetch(`${DB_URL}/libros.json?auth=${token}`, { method:'POST', body:JSON.stringify(libro) });
+    const res = await fetch(`${DB_URL}/${COL}.json?auth=${token}`, { method:'POST', body:JSON.stringify(libro) });
     finalId = (await res.json()).name;
   }
   librosData[finalId] = libro;
-  localStorage.setItem('bib_libros', JSON.stringify(librosData));
+  localStorage.setItem('bib_' + COL, JSON.stringify(librosData));
   setSyncStatus('✅ Guardado');
   return finalId;
 }
@@ -824,13 +909,39 @@ async function firebaseSave(id, libro) {
 async function firebaseDelete(id) {
   setSyncStatus('🗑 Eliminando…');
   const token = await getAuthToken();
-  await fetch(`${DB_URL}/libros/${id}.json?auth=${token}`, { method:'DELETE' });
+  await fetch(`${DB_URL}/${COL}/${id}.json?auth=${token}`, { method:'DELETE' });
   delete librosData[id];
-  localStorage.setItem('bib_libros', JSON.stringify(librosData));
+  localStorage.setItem('bib_' + COL, JSON.stringify(librosData));
   setSyncStatus('✅ Eliminado');
 }
 
 function setSyncStatus(msg) { document.getElementById('syncStatus').textContent = msg; }
+
+// Cambia entre biblioteca ('libros') y videoteca ('videos'). Siempre se arranca en 'libros'.
+let _modeLoading = false;
+async function setMode(mode) {
+  if (mode === COL || _modeLoading) return;
+  _modeLoading = true;
+  try {
+    COL = mode;
+    librosData = {};
+    filtroVal = '';
+    filtroTipo = '';
+    expandedAuthors = new Set();
+    const search = document.getElementById('searchInput');
+    if (search) search.value = '';
+    setTipoFilter('', true);
+    setValFilter('');
+    ['libros','videos'].forEach(m =>
+      document.getElementById('modeBtn-' + m).classList.toggle('active', m === COL));
+    // La importación de Trello solo aplica a la biblioteca
+    document.getElementById('importBtn').style.display = COL === 'libros' ? '' : 'none';
+    applyMode();
+    closeRecientes();
+    await loadLibros();
+    switchTab(activeTab);
+  } finally { _modeLoading = false; }
+}
 
 function toggleRecientes() {
   const panel = document.getElementById('recientesPanel');
@@ -850,7 +961,7 @@ function renderRecientesPanel() {
   const panel = document.getElementById('recientesPanel');
   if (!recientes.length) {
     panel.innerHTML = `<div class="recientes-panel-hdr">Últimos modificados</div>
-      <div style="padding:.9rem;font-size:.82rem;color:var(--muted)">No hay libros aún</div>`;
+      <div style="padding:.9rem;font-size:.82rem;color:var(--muted)">${T().emptyRecientes}</div>`;
     return;
   }
   const items = recientes.map(([id, l]) => {
@@ -930,10 +1041,18 @@ function setValFilter(val) {
   renderBiblioteca();
 }
 
+function setTipoFilter(val, silent) {
+  filtroTipo = val;
+  [['All',''],['Pelicula','pelicula'],['Serie','serie']].forEach(([k,v]) =>
+    document.getElementById('tf' + k).classList.toggle('active', v === val));
+  if (!silent) renderBiblioteca();
+}
+
 function getFilteredLeidos() {
   const txt = (document.getElementById('searchInput')?.value || '').toLowerCase();
   return getLeidos().filter(([,l]) => {
     if (filtroVal && l.valoracion !== filtroVal) return false;
+    if (filtroTipo && (l.tipo || 'pelicula') !== filtroTipo) return false;
     if (txt && !l.titulo?.toLowerCase().includes(txt) && !l.autor?.toLowerCase().includes(txt)) return false;
     return true;
   });
@@ -948,6 +1067,7 @@ function renderCard(id, l) {
     <div class="libro-card" data-val="${l.valoracion||''}" onclick="openDetail('${id}')">
       <div class="libro-titulo">${l.titulo||'Sin título'}</div>
       <div class="libro-meta">
+        ${tipoBadge(l)}
         ${l.fechaInicioLectura ? `<span class="libro-fecha">Inicio: ${fmtDate(l.fechaInicioLectura)}</span>` : ''}
         ${l.fechaLectura ? `<span class="libro-fecha">Fin: ${fmtDate(l.fechaLectura)}</span>` : ''}
       </div>
@@ -966,14 +1086,14 @@ function renderBiblioteca() {
   const grid  = document.getElementById('librosGrid');
 
   if (!items.length) {
-    grid.innerHTML = `<div class="empty-msg">No se encontraron libros. ¡Añade tu primero!</div>`;
+    grid.innerHTML = `<div class="empty-msg">${T().emptyBib}</div>`;
     return;
   }
 
   // Agrupar por autor
   const groups = {};
   items.forEach(([id, l]) => {
-    const autor = l.autor || '(Sin autor)';
+    const autor = l.autor || T().sinAutor;
     if (!groups[autor]) groups[autor] = [];
     groups[autor].push([id, l]);
   });
@@ -995,7 +1115,7 @@ function renderBiblioteca() {
         <div class="author-header" onclick="toggleAuthor('${safeAutor}')">
           <span class="author-chevron${expanded ? ' open' : ''}">▶</span>
           <span class="author-name">${autor}</span>
-          <span class="author-count">${books.length} libro${books.length > 1 ? 's' : ''}</span>
+          <span class="author-count">${books.length} ${books.length > 1 ? T().plural : T().sing}</span>
         </div>
         ${expanded ? `<div class="author-books libros-grid">${books.map(([id,l]) => renderCard(id,l)).join('')}</div>` : ''}
       </div>`;
@@ -1010,7 +1130,7 @@ function renderPendientes() {
   const list  = document.getElementById('pendientesList');
 
   if (!items.length) {
-    list.innerHTML = `<div class="empty-msg">No tienes libros pendientes. ¡Añade uno!</div>`;
+    list.innerHTML = `<div class="empty-msg">${T().emptyPend}</div>`;
     return;
   }
 
@@ -1020,6 +1140,7 @@ function renderPendientes() {
       <div class="libro-card" data-val="" onclick="openDetail('${id}')">
         <div class="libro-titulo">${l.titulo||'Sin título'}</div>
         ${l.autor ? `<div class="libro-autor">${l.autor}</div>` : ''}
+        ${COL === 'videos' ? `<div class="libro-meta">${tipoBadge(l)}</div>` : ''}
         ${tags ? `<div class="libro-tags" style="margin-top:.5rem">${tags}</div>` : ''}
       </div>`;
   }).join('');
@@ -1050,14 +1171,14 @@ function renderEstadisticas() {
     <div class="stat-cards" id="statCards"></div>
     <div class="charts-grid">
       <div class="chart-card"><h3>Distribución por valoración</h3><div class="chart-container"><canvas id="valChart"></canvas></div></div>
-      <div class="chart-card"><h3>Libros por año</h3><div class="chart-container"><canvas id="anualChart"></canvas></div></div>
+      <div class="chart-card"><h3>${T().anual}</h3><div class="chart-container"><canvas id="anualChart"></canvas></div></div>
     </div>
     <div class="stats-row">
-      <div class="stats-section"><h3>Top autores</h3><ul class="top-list" id="topAutores"></ul></div>
+      <div class="stats-section"><h3>${T().autores}</h3><ul class="top-list" id="topAutores"></ul></div>
       <div class="stats-section"><h3>Top palabras clave</h3><ul class="top-list" id="topTags"></ul></div>
     </div>
     <div class="val-groups-section">
-      <h3>Libros por valoración</h3>
+      <h3>${T().porVal}</h3>
       <div id="valGroups"></div>
     </div>`;
   valChart = anualChart = null;
@@ -1096,10 +1217,10 @@ function updateStats() {
 
   // Stat cards
   document.getElementById('statCards').innerHTML = `
-    <div class="stat-card"><div class="s-val">${leidos.length}</div><div class="s-lbl">Total leídos</div></div>
+    <div class="stat-card"><div class="s-val">${leidos.length}</div><div class="s-lbl">${T().statLeidos}</div></div>
     <div class="stat-card"><div class="s-val">${enPeriodo.length}</div><div class="s-lbl">En el período</div></div>
     <div class="stat-card"><div class="s-val">${getPendientes().length}</div><div class="s-lbl">Pendientes</div></div>
-    <div class="stat-card"><div class="s-val">${Object.keys(librosData).length}</div><div class="s-lbl">Total libros</div></div>
+    <div class="stat-card"><div class="s-val">${Object.keys(librosData).length}</div><div class="s-lbl">${T().statTotal}</div></div>
   `;
 
   // Valoración donut
@@ -1155,7 +1276,7 @@ function updateStats() {
   enPeriodo.forEach(([,l]) => { if (l.autor) autores[l.autor]=(autores[l.autor]||0)+1; });
   const topA = Object.entries(autores).sort(([,a],[,b])=>b-a).slice(0,7);
   document.getElementById('topAutores').innerHTML = topA.length
-    ? topA.map(([a,c])=>`<li><span class="t-name">${a}</span><span class="t-count">${c} libro${c>1?'s':''}</span></li>`).join('')
+    ? topA.map(([a,c])=>`<li><span class="t-name">${a}</span><span class="t-count">${c} ${c>1?T().plural:T().sing}</span></li>`).join('')
     : '<li><span class="t-name" style="color:var(--muted)">Sin datos aún</span></li>';
 
   // Top tags
@@ -1274,7 +1395,7 @@ function openAddModal() {
   formPersonajes    = [];
   formTipoPersonaje = 'protagonista';
   formEstado        = 'leido';
-  document.getElementById('modalTitle').textContent = 'Añadir libro';
+  document.getElementById('modalTitle').textContent = T().addTitle;
   document.getElementById('fTitulo').value   = '';
   document.getElementById('fAutor').value    = '';
   const today = new Date().toISOString().slice(0,10);
@@ -1287,6 +1408,7 @@ function openAddModal() {
   document.getElementById('fPersonajeDesc').value     = '';
   document.querySelectorAll('input[name="fVal"]').forEach(r => r.checked = false);
   document.getElementById('deleteBtn').style.display = 'none';
+  setTipo('pelicula');
   setEstado('leido');
   renderFormTags();
   renderFormPersonajes();
@@ -1302,7 +1424,7 @@ function openEditModal(id) {
   formPersonajes    = (l.personajes||[]).map(p => ({...p}));
   formTipoPersonaje = 'protagonista';
   formEstado        = l.estado || 'leido';
-  document.getElementById('modalTitle').textContent = 'Editar libro';
+  document.getElementById('modalTitle').textContent = T().editTitle;
   document.getElementById('fTitulo').value            = l.titulo           || '';
   document.getElementById('fAutor').value             = l.autor            || '';
   document.getElementById('fFechaInicio').value       = l.fechaInicioLectura ?? l.fechaLectura ?? '';
@@ -1314,6 +1436,7 @@ function openEditModal(id) {
   document.getElementById('fPersonajeDesc').value   = '';
   document.querySelectorAll('input[name="fVal"]').forEach(r => { r.checked = r.value === l.valoracion; });
   document.getElementById('deleteBtn').style.display = '';
+  setTipo(l.tipo || 'pelicula');
   setEstado(formEstado);
   renderFormTags();
   renderFormPersonajes();
@@ -1325,6 +1448,12 @@ function openEditModal(id) {
 }
 
 function closeBookModal() { document.getElementById('bookModal').classList.remove('open'); }
+
+function setTipo(tipo) {
+  formTipo = tipo;
+  document.getElementById('tipoPeliculaBtn').classList.toggle('active', tipo === 'pelicula');
+  document.getElementById('tipoSerieBtn').classList.toggle('active',    tipo === 'serie');
+}
 
 function setEstado(estado) {
   formEstado = estado;
@@ -1427,6 +1556,7 @@ async function saveBook() {
     fechaInicioLectura: formEstado === 'leido' ? document.getElementById('fFechaInicio').value : '',
     fechaLectura:       formEstado === 'leido' ? document.getElementById('fFechaFin').value : '',
     estado:             formEstado,
+    ...(COL === 'videos' ? { tipo: formTipo } : {}),
     fechaCreacion:      editingId ? (librosData[editingId]?.fechaCreacion || Date.now()) : Date.now(),
     updatedAt:          Date.now(),
   };
@@ -1438,7 +1568,7 @@ async function saveBook() {
     renderBiblioteca();
     renderPendientes();
     if (activeTab === 'estadisticas') renderEstadisticas();
-    showToast(isNew ? '✓ Libro añadido correctamente' : '✓ Cambios guardados correctamente');
+    showToast(isNew ? T().toastAdd : '✓ Cambios guardados correctamente');
   } catch { alert('Error al guardar. Comprueba la conexión.'); }
 }
 
@@ -1470,12 +1600,13 @@ function openDetail(id) {
     ${val ? `<div class="detail-strip" style="background:${val.color}"></div>` : ''}
     <div class="detail-titulo">${l.titulo||'Sin título'}</div>
     ${l.autor ? `<div class="detail-autor">${l.autor}</div>` : ''}
-    ${l.fechaInicioLectura ? `<div class="detail-section"><div class="d-lbl">Fecha de inicio de lectura</div><div class="d-val">${fmtDate(l.fechaInicioLectura)}</div></div>` : ''}
-    ${l.fechaLectura ? `<div class="detail-section"><div class="d-lbl">Fecha de fin de lectura</div><div class="d-val">${fmtDate(l.fechaLectura)}</div></div>` : ''}
+    ${COL === 'videos' ? `<div class="detail-section"><div class="d-lbl">Tipo</div><div class="d-val">${TIPOS[l.tipo] || TIPOS.pelicula}</div></div>` : ''}
+    ${l.fechaInicioLectura ? `<div class="detail-section"><div class="d-lbl">${T().fechaIni}</div><div class="d-val">${fmtDate(l.fechaInicioLectura)}</div></div>` : ''}
+    ${l.fechaLectura ? `<div class="detail-section"><div class="d-lbl">${T().fechaFin}</div><div class="d-val">${fmtDate(l.fechaLectura)}</div></div>` : ''}
     ${protagonistas.length ? `<div class="detail-section"><div class="d-lbl">Protagonistas</div><div class="pj-list" style="margin-top:.35rem">${protagonistas.map(p=>`<div class="pj-item protagonista"><div class="pj-item-body"><div class="pj-item-nombre">${p.nombre}</div>${p.descripcion?`<div class="pj-item-desc">${p.descripcion}</div>`:''}</div></div>`).join('')}</div></div>` : ''}
     ${otros.length ? `<div class="detail-section"><div class="d-lbl">Otros personajes</div><div class="pj-list" style="margin-top:.35rem">${otros.map(p=>`<div class="pj-item otro"><div class="pj-item-body"><div class="pj-item-nombre">${p.nombre}</div>${p.descripcion?`<div class="pj-item-desc">${p.descripcion}</div>`:''}</div></div>`).join('')}</div></div>` : ''}
     ${l.valoracionTexto ? `<div class="detail-section"><div class="d-lbl">Valoración</div><div class="d-val">${l.valoracionTexto}</div></div>` : ''}
-    ${l.trama ? `<div class="detail-section"><div class="d-lbl">Trama / Reseña</div><div class="d-val" style="white-space:pre-line">${l.trama}</div></div>` : ''}
+    ${l.trama ? `<div class="detail-section"><div class="d-lbl">${T().tramaDet}</div><div class="d-val" style="white-space:pre-line">${l.trama}</div></div>` : ''}
     ${tags ? `<div class="detail-section"><div class="d-lbl">Palabras clave</div><div class="libro-tags" style="margin-top:.3rem">${tags}</div></div>` : ''}
     ${(l.updatedAt || l.fechaCreacion) ? `<div class="detail-section" style="border-top:1px solid var(--border);padding-top:.75rem;margin-top:.25rem"><div class="d-lbl">Última modificación</div><div class="d-val" style="font-family:'DM Mono',monospace;font-size:.8rem;color:var(--muted)">${fmtTimestamp(l.updatedAt || l.fechaCreacion)}</div></div>` : ''}
   `;
@@ -1649,7 +1780,7 @@ function handleTrelloFile(evt) {
 }
 
 async function importTrelloCSV() {
-  if (!trelloBooks.length) return;
+  if (!trelloBooks.length || COL !== 'libros') return;
   const btn = document.getElementById('doImportBtn');
   btn.disabled = true;
   const prog = document.getElementById('importProgress');
@@ -1683,6 +1814,7 @@ async function importTrelloCSV() {
 // ══════════════════════════════════════════════════════
 async function init() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  applyMode();
   await loadLibros();
   renderBiblioteca();
 }

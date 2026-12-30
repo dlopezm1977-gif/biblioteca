@@ -1,6 +1,6 @@
-# Biblioteca de Maria
+# Biblioteca de Maria y Videoteca de David
 
-Aplicación web personal para gestionar libros leídos y pendientes de lectura. Funciona como PWA (Progressive Web App), por lo que puede instalarse en móvil o escritorio y usarse sin conexión.
+Aplicación web personal para gestionar libros leídos y pendientes de lectura, y también una videoteca de películas y series (ver [Biblioteca y videoteca](#biblioteca-y-videoteca)). Funciona como PWA (Progressive Web App), por lo que puede instalarse en móvil o escritorio y usarse sin conexión.
 
 ## Tecnologías
 
@@ -20,6 +20,24 @@ biblioteca/
 ├── manifest.json   # Configuración PWA
 └── sw.js           # Service Worker para caché offline
 ```
+
+## Biblioteca y videoteca
+
+La app gestiona dos colecciones independientes con el mismo código. Un selector **📚 Libros | 🎬 Videos** a la derecha de las pestañas cambia entre ellas. **Siempre se arranca en Libros.**
+
+| | Libros (`/libros`) | Videos (`/videos`) |
+|---|---|---|
+| Título de la app | Biblioteca de Maria | Videoteca de David |
+| Pestaña principal | 📖 Leídos | 🎬 Vistos |
+| `autor` se muestra como | Autor | Director |
+| `trama` se muestra como | Trama / Reseña | Sinopsis / Reseña |
+| Campo `tipo` | no existe | `pelicula` o `serie` |
+| Importar Trello | disponible | oculto |
+
+- Los textos de cada modo están en el objeto `MODES` de `index.html`; `T()` devuelve los del modo activo y `applyMode()` los aplica a los elementos con `data-t` / `data-p`.
+- La variable `COL` (`'libros'` o `'videos'`) decide el nodo de Firebase y la clave de caché en `localStorage` (`bib_libros` / `bib_videos`).
+- En videos, el formulario añade un selector **🎞 Película / 📺 Serie** y la pestaña Vistos un filtro por tipo. Los títulos sin `tipo` se consideran películas.
+- Todos los usuarios autenticados pueden usar ambas colecciones.
 
 ## Autenticación
 
@@ -112,7 +130,7 @@ La URL de la base de datos está definida en `index.html`:
 const DB_URL = 'https://biblioteca-654fc-default-rtdb.europe-west1.firebasedatabase.app';
 ```
 
-Los libros se almacenan bajo el nodo `/libros` con la siguiente estructura:
+Los libros se almacenan bajo el nodo `/libros` y las películas/series bajo `/videos` (misma estructura, más el campo `tipo`). Estructura de un libro:
 
 ```json
 {
@@ -148,11 +166,17 @@ Las reglas de Firebase restringen el acceso únicamente al UID del usuario autor
       ".read": "auth != null && auth.uid === 'UID_DEL_USUARIO'",
       ".write": "auth != null && auth.uid === 'UID_DEL_USUARIO'"
     },
+    "videos": {
+      ".read": "auth != null && auth.uid === 'UID_DEL_USUARIO'",
+      ".write": "auth != null && auth.uid === 'UID_DEL_USUARIO'"
+    },
     ".read": false,
     ".write": false
   }
 }
 ```
+
+El nodo `videos` debe existir en las reglas; si no, la videoteca no podrá leer ni guardar.
 
 ## Modo offline
 
@@ -176,7 +200,7 @@ Abrir en el navegador: `http://localhost:8080`
 Cada vez que se modifica `index.html` hay que incrementar la versión en `sw.js`:
 
 ```javascript
-const CACHE = 'bib-v23'; // incrementar este número
+const CACHE = 'bib-v28'; // incrementar este número
 ```
 
 Y recargar con **Ctrl+Shift+R** en el navegador.
